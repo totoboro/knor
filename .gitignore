@@ -1,3 +1,4 @@
 # ignore build directory
 build
 examples/*ehoa-*
+__pycache__/
