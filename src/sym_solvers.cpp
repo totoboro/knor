@@ -4,6 +4,7 @@
 #include <string>
 
 #include "sym_solvers/fpi.hpp"
+#include "sym_solvers/fpj.hpp"
 
 const std::map<std::string_view, SymSolvers::Info>& SymSolvers::entries()
 {
@@ -11,6 +12,10 @@ const std::map<std::string_view, SymSolvers::Info>& SymSolvers::entries()
         {"fpi", {"Freezing fixpoint iteration (DFI/FPI)",
                  [](SymGame& game, bool verbose) -> std::unique_ptr<SymSolver> {
                      return std::make_unique<SymFPISolver>(game, verbose);
+                 }}},
+        {"fpj", {"Symbolic fixpoint iteration using justifications (FPJ)",
+                 [](SymGame& game, bool verbose) -> std::unique_ptr<SymSolver> {
+                     return std::make_unique<SymFPJSolver>(game, verbose);
                  }}},
     };
     return solvers;

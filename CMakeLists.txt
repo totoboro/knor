@@ -34,6 +34,7 @@ target_sources(knor
         src/symgame.cpp
         src/sym_solvers.cpp
         src/sym_solvers/fpi.cpp
+        src/sym_solvers/fpj.cpp
 )
 target_compile_features(knor PUBLIC c_std_11 cxx_std_17)
 target_compile_options(knor PRIVATE -Wall -Wextra -fno-strict-aliasing -Wno-deprecated -Wno-unused-parameter)
