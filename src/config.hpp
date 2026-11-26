@@ -26,6 +26,7 @@ struct Config final {
     // the parity game and its solution
     bool paritize = true;               // allow acceptance memory (unless --no-paritize)
     bool symbolic = false;              // the symbolic solver (--sym), else Oink's
+    std::string symbolicSolver;         // selected symbolic solver, empty for explicit mode
     std::string solver = "tl";          // Oink's solver
     bool naiveSplitting = false;
     bool explicitSplitting = false;

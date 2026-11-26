@@ -391,7 +391,7 @@ TASK_1(int, main_task, const Config*, _config)
         }
 
         const double t_before_solve = wctime();
-        realizable = sym->solve(verbose);
+        realizable = sym->solve(config.symbolicSolver, verbose);
         const double t_after_solve = wctime();
         run_stats.time("solve", t_after_solve - t_before_solve);
 

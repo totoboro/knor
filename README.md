@@ -169,8 +169,18 @@ Example command line:
 
 ### Solving the game
 - By default, the game is solved by an explicit solver of [Oink](https://github.com/trolando/oink/), tangle learning (`--tl`). You can select another one, e.g., `--npp`, `--fpi`, `--fpj`; see further the documentation of Oink.
-- Use `--sym` to run the internal symbolic parity game solver instead.
+- Use `--sym` or `--sym-fpi` to run the symbolic freezing fixpoint solver (DFI/FPI). Use `--sym-solvers` to list available symbolic solvers.
+- Knor selects one solver. Among `--sym-<id>` flags, the last ID alphabetically wins. Use `--sym-solver <id>` to override those flags explicitly.
 - **Recommendation**: the default.
+
+To run the same HOA/eHOA files through several symbolic solvers, pass their IDs as flags to the test or benchmark runner. Both default to all registered symbolic solvers. The test runner checks verdicts against Oink and verifies synthesized controllers with `aigcheck`. The benchmark runner starts a fresh Knor process per trial and reports solve-phase timings.
+
+```bash
+python3 scripts/test_sym_solvers.py --fpi examples/lilydemo22.tlsf.ehoa
+python3 scripts/bench_sym_solvers.py --all --repeat 7 examples/lilydemo22.tlsf.ehoa
+```
+
+The scripts use the binaries in `build/` by default. Set `--knor` or, for the test runner, `--aigcheck` to point to another build. To add a symbolic solver, give it a `.cpp` and `.hpp` in `src/sym_solvers/`, add its source to CMake, and register its ID, description, and factory in `src/sym_solvers.cpp`.
 
 ### Controller synthesis
 - Use `--real` to not do synthesis, only check realizability.

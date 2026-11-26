@@ -32,6 +32,8 @@ target_sources(knor
         src/runstats.cpp
         src/simplehoa.cpp
         src/symgame.cpp
+        src/sym_solvers.cpp
+        src/sym_solvers/fpi.cpp
 )
 target_compile_features(knor PUBLIC c_std_11 cxx_std_17)
 target_compile_options(knor PRIVATE -Wall -Wextra -fno-strict-aliasing -Wno-deprecated -Wno-unused-parameter)
@@ -81,8 +83,15 @@ find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
     add_test(NAME fingerprints
         COMMAND bash ${CMAKE_SOURCE_DIR}/test/fingerprints.sh $<TARGET_FILE:knor>)
+    add_executable(sym_solver_selection test/sym_solver_selection.cpp src/config.cpp)
+    target_compile_features(sym_solver_selection PRIVATE cxx_std_17)
+    target_include_directories(sym_solver_selection PRIVATE src)
+    target_link_libraries(sym_solver_selection PRIVATE oink::oink sylvan::sylvan)
+    add_test(NAME symbolic_solvers
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/test/sym_solvers.py
+                $<TARGET_FILE:knor> $<TARGET_FILE:aigcheck> $<TARGET_FILE:sym_solver_selection>)
 else()
-    message(STATUS "Python 3 not found: the test fingerprints is skipped")
+    message(STATUS "Python 3 not found: fingerprints and symbolic solver tests are skipped")
 endif()
 
 # Optional: check the controllers and aigcheck itself with Spot, which shares no code with knor

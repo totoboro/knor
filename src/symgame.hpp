@@ -6,6 +6,7 @@
 #include <oink/oink.hpp>
 #include <map>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 extern "C" {
@@ -67,6 +68,7 @@ public:
      * Solve the symbolic parity game, return true if won
      */
     bool solve(bool verbose);
+    bool solve(std::string_view id, bool verbose);
 
     /**
      * After solving the game, compute BDDs for output and state

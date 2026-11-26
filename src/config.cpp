@@ -9,6 +9,7 @@
 #include <oink/solvers.hpp>
 #include <config.hpp>
 #include <cxxopts.hpp>
+#include "sym_solvers.hpp"
 
 namespace {
 
@@ -33,7 +34,7 @@ Config Config::parse(int argc, char** argv)
         opts.custom_help("[OPTIONS...] [FILE]");
         opts.add_options()
             ("help", "Print help")
-            ("sym", "Solve the parity game using the internal symbolic solver")
+            ("sym", "Solve the parity game using symbolic FPI")
             ("naive", "Use the naive splitting procedure (not recommended)")
             ("explicit", "Use the explicit splitting procedure (not recommended)")
             ("real", "Only check realizability (no synthesis)")
@@ -101,6 +102,14 @@ Config Config::parse(int argc, char** argv)
             ("no-or-gate", "Two gates for x OR f in the Shannon expansion, not one (any encoding)")
             ("gates-only", "Keep the candidate with the fewest gates, not the fewest gates and latches")
             ;
+        opts.add_options("Symbolic solvers")
+            ("sym-solver", "Select a symbolic solver by ID", cxxopts::value<std::string>())
+            ("sym-solvers", "List available symbolic solvers")
+            ;
+        for (const auto& [id, info] : SymSolvers::entries()) {
+            opts.add_options("Symbolic solvers")("sym-" + std::string(id), std::string(info.description));
+        }
+
         opts.add_options("Explicit solvers")
             ("solvers", "List available solvers")
             ;
@@ -128,16 +137,38 @@ Config Config::parse(int argc, char** argv)
             exit(0);
         }
 
-        if (options.count("mealy-any") && ((!options.count("mealy-sat") && !options.count("auto-encode")) || options.count("sym"))) {
+        if (options.count("sym-solvers")) {
+            for (const auto& [id, info] : SymSolvers::entries()) {
+                std::cout << id << '\t' << info.description << '\n';
+            }
+            exit(0);
+        }
+
+        std::string symbolicSolver;
+        if (options.count("sym-solver")) {
+            symbolicSolver = options["sym-solver"].as<std::string>();
+            if (SymSolvers::entries().count(symbolicSolver) == 0) {
+                std::cerr << "error parsing options: unknown symbolic solver: " << symbolicSolver << std::endl;
+                exit(255);
+            }
+        } else {
+            if (options.count("sym")) symbolicSolver = SymSolvers::defaultId;
+            for (const auto& [id, info] : SymSolvers::entries()) {
+                if (options.count("sym-" + std::string(id))) symbolicSolver = id;
+            }
+        }
+        const bool symbolic = !symbolicSolver.empty();
+
+        if (options.count("mealy-any") && ((!options.count("mealy-sat") && !options.count("auto-encode")) || symbolic)) {
             std::cerr << "error parsing options: --mealy-any requires --mealy-sat or --auto-encode, and an explicit solver (not --sym)" << std::endl;
             exit(255);
         }
 
-        if (options.count("permissive") && options.count("sym")) {
+        if (options.count("permissive") && symbolic) {
             std::cerr << "error parsing options: --permissive requires an explicit solver (not --sym)" << std::endl;
             exit(255);
         }
-        if ((options.count("multi-fpi") || options.count("multi-fpj")) && options.count("sym")) {
+        if ((options.count("multi-fpi") || options.count("multi-fpj")) && symbolic) {
             std::cerr << "error parsing options: --multi-fpi and --multi-fpj require an explicit solver (not --sym)" << std::endl;
             exit(255);
         }
@@ -210,7 +241,7 @@ Config Config::parse(int argc, char** argv)
             std::cerr << "error parsing options: --no-layered requires --permissive with --mealy-sat, or --auto-encode" << std::endl;
             exit(255);
         }
-        if (options.count("auto-encode") && options.count("sym")) {
+        if (options.count("auto-encode") && symbolic) {
             std::cerr << "warning: --auto-encode works best with an explicit solver and --multi-fpi (the default) or --multi-fpj;"
                          " with --sym, the search over all winning moves is skipped" << std::endl;
         }
@@ -221,7 +252,8 @@ Config Config::parse(int argc, char** argv)
         if (options.count("stats")) config.statsPath = options["stats"].as<std::string>();
 
         config.paritize = options.count("no-paritize") == 0;
-        config.symbolic = options.count("sym") > 0;
+        config.symbolic = symbolic;
+        config.symbolicSolver = symbolicSolver;
         for (const auto & id : solvers) {
             if (options.count(id)) config.solver = id;
         }
@@ -241,10 +273,10 @@ Config Config::parse(int argc, char** argv)
         // extension (with a work budget) and the search over all winning moves for small controllers
         // (explicit solvers)
         const bool auto_encode = options.count("auto-encode") > 0;
-        config.fpim = options.count("multi-fpi") > 0 || (auto_encode && !options.count("multi-fpj") && !options.count("sym"));
+        config.fpim = options.count("multi-fpi") > 0 || (auto_encode && !options.count("multi-fpj") && !symbolic);
         config.fpjm = options.count("multi-fpj") > 0;
         config.permissive = options.count("permissive") > 0
-                            || (auto_encode && !options.count("no-extension") && !options.count("sym"));
+                            || (auto_encode && !options.count("no-extension") && !symbolic);
         config.permissiveWork = options.count("permissive-work") ? options["permissive-work"].as<long>()
                                 : options.count("permissive") ? 0 : AUTO_PERMISSIVE_WORK;
         config.layered = options.count("no-layered") == 0;
@@ -329,6 +361,7 @@ std::vector<Config::Setting> Config::settings() const
     number("timeout", timeout);
     flag("paritize", paritize);
     text("solver", symbolic ? "sym" : solver);
+    if (symbolic) text("symbolic-solver", symbolicSolver);
     flag("naive", naiveSplitting);
     flag("explicit", explicitSplitting);
     flag("bisim-game", bisimGame);
