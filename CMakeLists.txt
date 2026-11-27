@@ -69,6 +69,25 @@ target_link_libraries(aigcheck PRIVATE Threads::Threads)
 
 # Tests (ctest / make test)
 enable_testing()
+add_executable(bench_sym_solvers
+    test/bench/main.cpp
+    test/bench/process.cpp
+    test/bench/core.cpp
+    test/bench/common/terminal.cpp
+    test/bench/display.cpp
+    test/bench/live.cpp
+    test/bench/summary.cpp
+    test/bench/table.cpp
+)
+target_compile_features(bench_sym_solvers PRIVATE cxx_std_17)
+target_compile_options(bench_sym_solvers PRIVATE -Wall -Wextra)
+target_include_directories(bench_sym_solvers PRIVATE src)
+target_link_libraries(bench_sym_solvers PRIVATE Boost::boost)
+add_dependencies(bench_sym_solvers knor)
+
+add_executable(bench_stats test/bench_stats.cpp test/bench/core.cpp)
+target_compile_features(bench_stats PRIVATE cxx_std_17)
+add_test(NAME benchmark_statistics COMMAND bench_stats)
 add_test(NAME verdict_regression
     COMMAND bash ${CMAKE_SOURCE_DIR}/test/verdict_regression.sh $<TARGET_FILE:knor>)
 add_test(NAME parser
@@ -80,19 +99,27 @@ add_test(NAME controllers
 add_test(NAME aigcheck
     COMMAND bash ${CMAKE_SOURCE_DIR}/test/aigcheck.sh $<TARGET_FILE:knor> $<TARGET_FILE:aigcheck>)
 add_test(NAME statesearch COMMAND statesearch)
+add_executable(sym_solver_selection test/sym_solver_selection.cpp src/config.cpp)
+target_compile_features(sym_solver_selection PRIVATE cxx_std_17)
+target_include_directories(sym_solver_selection PRIVATE src)
+target_link_libraries(sym_solver_selection PRIVATE oink::oink sylvan::sylvan)
+add_test(NAME symbolic_solvers
+    COMMAND bash ${CMAKE_SOURCE_DIR}/scripts/test_sym_solvers.sh
+            --knor $<TARGET_FILE:knor> --aigcheck $<TARGET_FILE:aigcheck>
+            --selection $<TARGET_FILE:sym_solver_selection>)
+add_executable(bench_pty test/bench/test_pty.cpp test/bench/common/terminal.cpp)
+target_compile_features(bench_pty PRIVATE cxx_std_17)
+add_test(NAME symbolic_benchmarks
+    COMMAND bash ${CMAKE_SOURCE_DIR}/test/bench/smoke.sh $<TARGET_FILE:bench_sym_solvers>
+            $<TARGET_FILE:knor> ${CMAKE_SOURCE_DIR}/test/acceptance $<TARGET_FILE:bench_pty>)
+set_tests_properties(symbolic_benchmarks PROPERTIES TIMEOUT 90)
+
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
     add_test(NAME fingerprints
         COMMAND bash ${CMAKE_SOURCE_DIR}/test/fingerprints.sh $<TARGET_FILE:knor>)
-    add_executable(sym_solver_selection test/sym_solver_selection.cpp src/config.cpp)
-    target_compile_features(sym_solver_selection PRIVATE cxx_std_17)
-    target_include_directories(sym_solver_selection PRIVATE src)
-    target_link_libraries(sym_solver_selection PRIVATE oink::oink sylvan::sylvan)
-    add_test(NAME symbolic_solvers
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/test/sym_solvers.py
-                $<TARGET_FILE:knor> $<TARGET_FILE:aigcheck> $<TARGET_FILE:sym_solver_selection>)
 else()
-    message(STATUS "Python 3 not found: fingerprints and symbolic solver tests are skipped")
+    message(STATUS "Python 3 not found: fingerprints are skipped")
 endif()
 
 # Optional: check the controllers and aigcheck itself with Spot, which shares no code with knor

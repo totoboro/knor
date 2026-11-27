@@ -176,6 +176,70 @@ Example command line:
 
 To add a symbolic solver, give it a `.cpp` and `.hpp` in `src/sym_solvers/`, add its source to CMake, and register its ID, description, and factory in `src/sym_solvers.cpp`.
 
+### Benchmarking symbolic solvers
+
+The benchmark runner lives in [`test/bench/`](test/bench/README.md).
+
+```bash
+cmake --build build --target bench_sym_solvers
+./build/bench_sym_solvers --quick --fpi --fpj examples/lilydemo22.tlsf.ehoa
+./build/bench_sym_solvers -i --bench-seed=42 --jsonl=run.jsonl --csv=run.csv examples/
+./build/bench_sym_solvers --experiment=lily-run examples/lilydemo22.tlsf.ehoa
+./build/bench_sym_solvers --resume=lily-run
+bash scripts/test_sym_solvers.sh --fpi --fpj examples/lilydemo22.tlsf.ehoa
+```
+
+The benchmark discovers its default roster from the sibling executable's
+`knor --sym-solvers` output. Use `--knor PATH` to select another build.
+Directories are searched recursively for `.hoa` and `.ehoa` files. Inputs
+are canonicalized and deduplicated. The schedule seed reproduces input and
+per-round solver order. Use `--sort` to keep inputs sorted.
+
+Each input gets one explicit TL verdict. Every symbolic warm-up and measured
+trial runs `knor --real` in a fresh process and must agree with TL. A failed
+reference marks the input as failed for all solvers. The shared
+`--bisim-game` and `--no-paritize` options apply to all runs. Rankings use
+monotonic wall time around Knor's symbolic solve call.
+
+Defaults are one warm-up, at least seven measured rounds, 10 ms accumulated
+solve time, and at most 10,000 measured rounds per solver and input.
+`--min-solve-time=0` gives fixed sampling and `--quick` requests a single
+measured trial. The solve deadline defaults to 30 s and the safety deadline
+for each other phase to 300 s. Zero disables the corresponding deadline.
+By default, a measured solve timeout skips the rest of that solver's rounds
+on the input. Use `--skip-after-timeouts=0` to keep trying.
+
+In the setup screen, use arrows to select a solver, Space to toggle it, and
+Enter to start. Browse the live table with arrows, toggle the heatmap with
+`h`, and extract the input and metadata with `e`. Space resumes
+measurements and `q` quits. Review adds click or number-key sorting by
+solver, `g` to sort by name, and `o` to restore schedule order. Use
+`--live`, `--review`, or `--heatmap` to request views directly, and
+`--plain` for text output. Ctrl-C interrupts the active trial.
+
+JSONL schema 1 records metadata, inputs, reference verdicts, samples,
+results, summaries, extraction events, and an end marker. CSV reports one
+row per input and solver with solve statistics, median phase timings, and
+maximum RSS for successful measured trials. Process elapsed time includes
+launch and exit. RSS measures the process high-water mark in bytes, including
+setup. Unavailable values appear as JSON null or blank CSV fields. Use
+`--overwrite` to replace existing reports. Failure artifacts contain the
+source automaton, logs, and partial metrics under `--artifacts` (default
+`benchmark-artifacts`). Extractions go to `--exports` (default
+`benchmark-extracts`).
+
+Named experiments store a frozen plan in `plan.json` and reference verdicts
+and completed rounds under `journal/`. They publish `results.jsonl`,
+`results.csv`, and `status.json`, and save failures under `failures/`.
+Resume checks the host, executable and input fingerprints, and solver
+registry, then replays completed rounds and reruns any unfinished round.
+The benchmark uses POSIX process and terminal controls, with RSS reporting
+on Linux and macOS. Exit codes are 0 for success, 1 for trial failures,
+130 for interruptions, and 3 for command-line or setup errors.
+
+The separate correctness script compares verdicts against TL and uses
+`aigcheck` to validate synthesized controllers on realizable inputs.
+
 ### Controller synthesis
 - Use `--real` to not do synthesis, only check realizability.
 - Use `--bisim` to minimize the state space using bisimulation minimization prior to synthesis.

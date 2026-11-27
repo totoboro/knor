@@ -21,6 +21,7 @@
 #include <mealy.hpp>
 #include <permissive.hpp>
 #include <runstats.hpp>
+#include "benchmark_telemetry.hpp"
 
 extern "C" {
     #include <sylvan.h>
@@ -31,6 +32,8 @@ extern "C" {
 using namespace sylvan;
 
 namespace {
+
+bench::Telemetry telemetry;
 
 // --stats: the statistics of the run, written when knor exits (also through exit())
 struct StatsFile final {
@@ -96,6 +99,8 @@ TASK_1(int, main_task, const Config*, _config)
 
     const auto t_after_parsing = wctime();
     run_stats.time("parse", t_after_parsing - t_before_parsing);
+    telemetry.parse = t_after_parsing - t_before_parsing;
+    telemetry.phase("setup");
     if (verbose) {
         std::cerr << "\033[1;37mfinished parsing automaton in " << std::fixed << (t_after_parsing - t_before_parsing) << " sec.\033[m" << std::endl;
         std::cerr << "automaton has " << data->noStates << " states." << std::endl;
@@ -196,6 +201,7 @@ TASK_1(int, main_task, const Config*, _config)
             sym = GameConstructor::constructSymGame(data, isMaxParity, controllerIsOdd);
             const double t_2 = wctime();
             run_stats.time("construct", t_2 - t_1);
+            telemetry.construct = t_2 - t_1;
             if (verbose) std::cerr << "\033[1;37mfinished constructing symbolic game in " << std::fixed << (t_2 - t_1) << " sec.\033[m" << std::endl;
             if (bisim_game) {
                 const double t_before = wctime();
@@ -208,6 +214,7 @@ TASK_1(int, main_task, const Config*, _config)
                 }
                 const double t_after = wctime();
                 run_stats.time("bisimulation of the game", t_after - t_before);
+                telemetry.bisim = t_after - t_before;
                 if (verbose) std::cerr << "\033[1;37mfinished bisimulation minimisation of game in " << std::fixed << (t_after - t_before) << " sec.\033[m" << std::endl;
             }
             const double t_3 = wctime();
@@ -235,7 +242,7 @@ TASK_1(int, main_task, const Config*, _config)
         }
 
         // we sort now, so we can track the initial state
-        double begin = wctime();
+        const double begin = wctime();
         std::vector<int> mapping(game->vertexcount());
         game->sort(mapping.data());
 
@@ -258,8 +265,14 @@ TASK_1(int, main_task, const Config*, _config)
         engine.setWorkers(-1);
 
         // and run the solver
+        if (telemetry.fd >= 0) telemetry.start_rss = bench::peak_rss();
+        telemetry.phase("solve");
+        const auto explicit_start = std::chrono::steady_clock::now();
         engine.run();
         double end = wctime();
+        telemetry.solve = std::chrono::duration<double>(std::chrono::steady_clock::now() - explicit_start).count();
+        if (telemetry.fd >= 0) telemetry.end_rss = bench::peak_rss();
+        telemetry.phase("verification");
         run_stats.time("solve", end - begin);
 
         // report how long it all took
@@ -359,6 +372,7 @@ TASK_1(int, main_task, const Config*, _config)
         sym = GameConstructor::constructSymGame(data, isMaxParity, controllerIsOdd);
         const double t_after_construct = wctime();
         run_stats.time("construct", t_after_construct - t_before_construct);
+        telemetry.construct = t_after_construct - t_before_construct;
 
         if (verbose) {
             std::cerr << "\033[1;37mfinished constructing symbolic game in " << std::fixed << (t_after_construct - t_before_construct) << " sec.\033[m" << std::endl;
@@ -375,6 +389,7 @@ TASK_1(int, main_task, const Config*, _config)
             }
             const double t_after = wctime();
             run_stats.time("bisimulation of the game", t_after - t_before);
+            telemetry.bisim = t_after - t_before;
             if (verbose) std::cerr << "\033[1;37mfinished bisimulation minimisation of game in " << std::fixed << (t_after - t_before) << " sec.\033[m" << std::endl;
         }
 
@@ -390,19 +405,24 @@ TASK_1(int, main_task, const Config*, _config)
             exit(0);
         }
 
-        const double t_before_solve = wctime();
+        if (telemetry.fd >= 0) telemetry.start_rss = bench::peak_rss();
+        telemetry.phase("solve");
+        const auto solve_start = std::chrono::steady_clock::now();
         realizable = sym->solve(config.symbolicSolver, verbose);
-        const double t_after_solve = wctime();
-        run_stats.time("solve", t_after_solve - t_before_solve);
+        telemetry.solve = std::chrono::duration<double>(std::chrono::steady_clock::now() - solve_start).count();
+        if (telemetry.fd >= 0) telemetry.end_rss = bench::peak_rss();
+        telemetry.phase("verification");
+        run_stats.time("solve", telemetry.solve);
 
         if (verbose) {
-            std::cerr << "\033[1;37mfinished solving game in " << std::fixed << (t_after_solve - t_before_solve) << " sec.\033[m" << std::endl;
+            std::cerr << "\033[1;37mfinished solving game in " << std::fixed << telemetry.solve << " sec.\033[m" << std::endl;
         }
     }
 
     run_stats.verdict = realizable ? "realizable" : "unrealizable";
 
     if (config.realizability) {
+        telemetry.result(realizable ? 10 : 20);
         if (realizable) {
             std::cout << "REALIZABLE" << std::endl;
             if (verbose) {
@@ -606,6 +626,12 @@ main(int argc, char* argv[])
     // knor started by the compression to run ABC (see abcminimization.cpp): no Lace and no Sylvan
     if (argc > 1 && std::strcmp(argv[1], ABCMinimization::WORKER) == 0) return ABCMinimization::worker(argc, argv);
 
+    if (argc > 1 && std::strcmp(argv[1], "--benchmark-worker") == 0) {
+        telemetry.fd = 3;
+        argv[1] = argv[0];
+        ++argv;
+        --argc;
+    }
     const Config config = Config::parse(argc, argv);
 
     // Initialize Lace, only 1 worker. The worker runs everything, and its program stack must hold

@@ -7,6 +7,7 @@
 #include <sstream>
 
 #include <runstats.hpp>
+#include "benchmark_telemetry.hpp"
 
 namespace {
 
@@ -116,7 +117,8 @@ bool RunStats::write(const std::string& path) const
     } else {
         o << "{\"ands\": " << ands << ", \"latches\": " << latches << "}";
     }
-    o << "\n}\n";
+    const auto rss = bench::peak_rss();
+    o << ",\n  \"peak_rss_bytes\": " << (rss ? std::to_string(rss) : "null") << "\n}\n";
     std::ofstream file(path);
     file << o.str();
     return static_cast<bool>(file);
