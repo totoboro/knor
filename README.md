@@ -174,14 +174,7 @@ Example command line:
 - Knor selects one solver. Among `--sym-<id>` flags, the last ID alphabetically wins. Use `--sym-solver <id>` to override those flags explicitly.
 - **Recommendation**: the default.
 
-To run the same HOA/eHOA files through several symbolic solvers, pass their IDs as flags to the test or benchmark runner. Both default to all registered symbolic solvers. The test runner checks verdicts against Oink and verifies synthesized controllers with `aigcheck`. The benchmark runner starts a fresh Knor process per trial and reports solve-phase timings.
-
-```bash
-python3 scripts/test_sym_solvers.py --fpi --fpj examples/lilydemo22.tlsf.ehoa
-python3 scripts/bench_sym_solvers.py --all --repeat 7 examples/lilydemo22.tlsf.ehoa
-```
-
-The scripts use the binaries in `build/` by default. Set `--knor` or, for the test runner, `--aigcheck` to point to another build. To add a symbolic solver, give it a `.cpp` and `.hpp` in `src/sym_solvers/`, add its source to CMake, and register its ID, description, and factory in `src/sym_solvers.cpp`.
+To add a symbolic solver, give it a `.cpp` and `.hpp` in `src/sym_solvers/`, add its source to CMake, and register its ID, description, and factory in `src/sym_solvers.cpp`.
 
 ### Controller synthesis
 - Use `--real` to not do synthesis, only check realizability.
