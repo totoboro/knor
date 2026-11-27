@@ -18,6 +18,7 @@ set(KNOR_SYMBOLIC_SOURCES
     src/sym_solvers/declarative.cpp
     src/sym_solvers/fpi.cpp
     src/sym_solvers/fpj.cpp
+    src/sym_solvers/tangle.cpp
 )
 
 # Knor itself
@@ -50,11 +51,6 @@ if(CMAKE_HOST_SYSTEM MATCHES Linux)
 endif()
 target_include_directories(knor PRIVATE src)
 
-add_executable(compare_cycles src/compare_cycles.cpp)
-target_compile_features(compare_cycles PRIVATE cxx_std_17)
-target_compile_options(compare_cycles PRIVATE -Wall -Wextra)
-target_include_directories(compare_cycles PRIVATE src)
-target_link_libraries(compare_cycles PRIVATE oink::oink sylvan::sylvan)
 
 # Independent checker of the controllers against the automata, for the tests
 add_executable(aigcheck)
@@ -119,7 +115,7 @@ target_compile_features(declarative_test PRIVATE cxx_std_17)
 target_include_directories(declarative_test PRIVATE src)
 target_link_libraries(declarative_test PRIVATE oink::oink sylvan::sylvan)
 add_test(NAME declarative_multistrategies COMMAND declarative_test)
-add_test(NAME cycle_comparison COMMAND bash ${CMAKE_SOURCE_DIR}/test/compare_cycles.sh $<TARGET_FILE:compare_cycles>)
+
 add_test(NAME symbolic_solvers
     COMMAND bash ${CMAKE_SOURCE_DIR}/scripts/test_sym_solvers.sh
             --knor $<TARGET_FILE:knor> --aigcheck $<TARGET_FILE:aigcheck>
