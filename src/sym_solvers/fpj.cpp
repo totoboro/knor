@@ -25,19 +25,7 @@ namespace {
 
 using namespace sylvan;
 
-// Root intermediate results across Sylvan calls that can trigger collection.
-class Root {
-public:
-    explicit Root(MTBDD value = sylvan_false) : value(value) { mtbdd_protect(&this->value); }
-    Root(const Root& other) : Root(other.value) {}
-    ~Root() { mtbdd_unprotect(&value); }
-    Root& operator=(const Root&) = default;
-    Root& operator=(MTBDD next) { value = next; return *this; }
-    operator MTBDD() const { return value; }
-
-private:
-    MTBDD value;
-};
+using Root = BddRoot;
 
 // A split arena represented by three BDDs, using only the variables already
 // in SymGame. Odd chooses an input at s, Even chooses an output at (s,u),

@@ -2,6 +2,7 @@
  * Copyright Tom van Dijk
  *************************************************************************/
 
+#include <algorithm>
 #include <cstring> // for strcmp
 #include <iostream>
 #include <map>
@@ -35,6 +36,16 @@ namespace {
 
 bench::Telemetry telemetry;
 
+// Only active for a verbose symbolic solve. After marking, table occupancy
+// counts live nodes. Before marking, it also includes uncollected garbage.
+struct SymbolicBddProfile {
+    bool active = false;
+    size_t collections = 0;
+    size_t peak_occupied = 0;
+    size_t peak_live = 0;
+    size_t last_live = 0;
+} bdd_profile;
+
 // --stats: the statistics of the run, written when knor exits (also through exit())
 struct StatsFile final {
     std::string path;
@@ -57,12 +68,22 @@ static double wctime()
 
 VOID_TASK_0(gc_start)
 {
+    if (bdd_profile.active) {
+        size_t occupied;
+        sylvan_table_usage(&occupied, nullptr);
+        bdd_profile.peak_occupied = std::max(bdd_profile.peak_occupied, occupied);
+    }
     std::cerr << "starting garbage collection..." << std::endl;
 }
 
 
 VOID_TASK_0(gc_end)
 {
+    if (bdd_profile.active) {
+        sylvan_table_usage(&bdd_profile.last_live, nullptr);
+        bdd_profile.peak_live = std::max(bdd_profile.peak_live, bdd_profile.last_live);
+        ++bdd_profile.collections;
+    }
     std::cerr << "garbage collection finished." << std::endl;
 }
 
@@ -407,6 +428,7 @@ TASK_1(int, main_task, const Config*, _config)
 
         if (telemetry.fd >= 0) telemetry.start_rss = bench::peak_rss();
         telemetry.phase("solve");
+        bdd_profile.active = verbose;
         const auto solve_start = std::chrono::steady_clock::now();
         realizable = sym->solve(config.symbolicSolver, verbose);
         telemetry.solve = std::chrono::duration<double>(std::chrono::steady_clock::now() - solve_start).count();
@@ -416,6 +438,13 @@ TASK_1(int, main_task, const Config*, _config)
 
         if (verbose) {
             std::cerr << "\033[1;37mfinished solving game in " << std::fixed << telemetry.solve << " sec.\033[m" << std::endl;
+            const auto solve_collections = bdd_profile.collections;
+            sylvan_gc();
+            bdd_profile.active = false;
+            std::cerr << "Symbolic BDD table: solve_gc=" << solve_collections
+                      << " peak_occupied_sampled=" << bdd_profile.peak_occupied
+                      << " peak_live_sampled=" << bdd_profile.peak_live
+                      << " end_live=" << bdd_profile.last_live << '\n';
         }
     }
 

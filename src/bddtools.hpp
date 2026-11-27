@@ -9,6 +9,20 @@
 #ifndef KNOR_BDDTOOLS_HPP
 #define KNOR_BDDTOOLS_HPP
 
+// Keep an MTBDD rooted across calls that may trigger garbage collection.
+class BddRoot {
+public:
+    explicit BddRoot(sylvan::MTBDD value = sylvan::mtbdd_false) : value(value) { sylvan::mtbdd_protect(&this->value); }
+    BddRoot(const BddRoot& other) : BddRoot(other.value) {}
+    ~BddRoot() { sylvan::mtbdd_unprotect(&value); }
+    BddRoot& operator=(const BddRoot&) = default;
+    BddRoot& operator=(sylvan::MTBDD next) { value = next; return *this; }
+    operator sylvan::MTBDD() const { return value; }
+
+private:
+    sylvan::MTBDD value;
+};
+
 class BDDTools {
 public:
     /**

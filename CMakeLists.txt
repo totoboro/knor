@@ -11,6 +11,15 @@ add_subdirectory(libs)
 
 find_package(Boost REQUIRED random)
 
+set(KNOR_SYMBOLIC_SOURCES
+    src/bddtools.cpp
+    src/symgame.cpp
+    src/sym_solvers.cpp
+    src/sym_solvers/declarative.cpp
+    src/sym_solvers/fpi.cpp
+    src/sym_solvers/fpj.cpp
+)
+
 # Knor itself
 add_executable(knor)
 target_sources(knor
@@ -19,7 +28,6 @@ target_sources(knor
         src/aiger.c
         src/abcminimization.cpp
         src/aigencoder.cpp
-        src/bddtools.cpp
         src/bisim.cpp
         src/complete.cpp
         src/config.cpp
@@ -31,10 +39,7 @@ target_sources(knor
         src/permissive.cpp
         src/runstats.cpp
         src/simplehoa.cpp
-        src/symgame.cpp
-        src/sym_solvers.cpp
-        src/sym_solvers/fpi.cpp
-        src/sym_solvers/fpj.cpp
+        ${KNOR_SYMBOLIC_SOURCES}
 )
 target_compile_features(knor PUBLIC c_std_11 cxx_std_17)
 target_compile_options(knor PRIVATE -Wall -Wextra -fno-strict-aliasing -Wno-deprecated -Wno-unused-parameter)
@@ -44,6 +49,12 @@ if(CMAKE_HOST_SYSTEM MATCHES Linux)
     target_link_libraries(knor PRIVATE "-static")
 endif()
 target_include_directories(knor PRIVATE src)
+
+add_executable(compare_cycles src/compare_cycles.cpp)
+target_compile_features(compare_cycles PRIVATE cxx_std_17)
+target_compile_options(compare_cycles PRIVATE -Wall -Wextra)
+target_include_directories(compare_cycles PRIVATE src)
+target_link_libraries(compare_cycles PRIVATE oink::oink sylvan::sylvan)
 
 # Independent checker of the controllers against the automata, for the tests
 add_executable(aigcheck)
@@ -103,6 +114,12 @@ add_executable(sym_solver_selection test/sym_solver_selection.cpp src/config.cpp
 target_compile_features(sym_solver_selection PRIVATE cxx_std_17)
 target_include_directories(sym_solver_selection PRIVATE src)
 target_link_libraries(sym_solver_selection PRIVATE oink::oink sylvan::sylvan)
+add_executable(declarative_test test/declarative.cpp ${KNOR_SYMBOLIC_SOURCES})
+target_compile_features(declarative_test PRIVATE cxx_std_17)
+target_include_directories(declarative_test PRIVATE src)
+target_link_libraries(declarative_test PRIVATE oink::oink sylvan::sylvan)
+add_test(NAME declarative_multistrategies COMMAND declarative_test)
+add_test(NAME cycle_comparison COMMAND bash ${CMAKE_SOURCE_DIR}/test/compare_cycles.sh $<TARGET_FILE:compare_cycles>)
 add_test(NAME symbolic_solvers
     COMMAND bash ${CMAKE_SOURCE_DIR}/scripts/test_sym_solvers.sh
             --knor $<TARGET_FILE:knor> --aigcheck $<TARGET_FILE:aigcheck>

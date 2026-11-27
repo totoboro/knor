@@ -171,10 +171,14 @@ Example command line:
 - By default, the game is solved by an explicit solver of [Oink](https://github.com/trolando/oink/), tangle learning (`--tl`). You can select another one, e.g., `--npp`, `--fpi`, `--fpj`; see further the documentation of Oink.
 - Use `--sym` or `--sym-fpi` to run the symbolic freezing fixpoint solver (DFI/FPI). Use `--sym-solvers` to list available symbolic solvers.
 - Use `--sym-fpj` to run symbolic fixpoint iteration using justifications (FPJ).
+- Use `--sym-declarative` to synthesize memoryless multistrategies using BDD constraints on winning regions and parity cycles. The solver represents all valid strategy pairs over Knor's reduced arena and selects one inclusion-maximal pair for synthesis. The BDD can grow exponentially, so this solver is intended for small games.
 - Knor selects one solver. Among `--sym-<id>` flags, the last ID alphabetically wins. Use `--sym-solver <id>` to override those flags explicitly.
 - **Recommendation**: the default.
 
 To add a symbolic solver, give it a `.cpp` and `.hpp` in `src/sym_solvers/`, add its source to CMake, and register its ID, description, and factory in `src/sym_solvers.cpp`.
+
+Use `-v --real --sym-declarative` to profile solver phases and report per-priority reachability BDD sizes. Verbose symbolic runs also report the largest Sylvan table occupancy sampled before garbage collection and the largest live node count sampled after it. A final collection samples the retained result after solving. These figures are sampled maxima, and verbose profiling adds overhead to the solve time.
+
 
 ### Benchmarking symbolic solvers
 

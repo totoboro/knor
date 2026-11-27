@@ -3,12 +3,17 @@
 #include <stdexcept>
 #include <string>
 
+#include "sym_solvers/declarative.hpp"
 #include "sym_solvers/fpi.hpp"
 #include "sym_solvers/fpj.hpp"
 
 const std::map<std::string_view, SymSolvers::Info>& SymSolvers::entries()
 {
     static const std::map<std::string_view, Info> solvers = {
+        {"declarative", {"Declarative multistrategy synthesis with BDD cycle constraints",
+                         [](SymGame& game, bool verbose) -> std::unique_ptr<SymSolver> {
+                             return std::make_unique<SymDeclarativeSolver>(game, verbose);
+                         }}},
         {"fpi", {"Freezing fixpoint iteration (DFI/FPI)",
                  [](SymGame& game, bool verbose) -> std::unique_ptr<SymSolver> {
                      return std::make_unique<SymFPISolver>(game, verbose);
